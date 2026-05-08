@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Tennis TCG</title>
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#ffffff;--bg2:#f5f4f0;--bg3:#eeede9;
+  --text:#1a1a18;--text2:#6b6a65;--text3:#9c9a94;
+  --border:#e0dfd9;--border2:#c8c7c0;
+  --blue:#185FA5;--blue-bg:#E6F1FB;--blue-mid:#378ADD;
+  --red:#993C1D;--red-bg:#FAECE7;--red-mid:#D85A30;
+  --green:#27500A;--green-bg:#EAF3DE;--green-mid:#639922;
+  --gold:#633806;--gold-bg:#FAEEDA;--gold-mid:#BA7517;
+  --r:8px;--rl:12px;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#1c1c1a;--bg2:#252522;--bg3:#2e2e2b;
+    --text:#e8e7e1;--text2:#9c9a94;--text3:#6b6a65;
+    --border:#3a3a36;--border2:#4e4e4a;
+    --blue:#85B7EB;--blue-bg:#0C447C;--blue-mid:#378ADD;
+    --red:#F0997B;--red-bg:#712B13;--red-mid:#D85A30;
+    --green:#97C459;--green-bg:#173404;--green-mid:#639922;
+    --gold:#FAC775;--gold-bg:#412402;--gold-mid:#BA7517;
+  }
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5}
+.page{max-width:960px;margin:0 auto;padding:1rem}
+.nav{display:flex;gap:0;border:0.5px solid var(--border);border-radius:var(--rl);overflow:hidden;align-self:flex-start;margin-bottom:1rem}
+.nt{padding:8px 18px;font-size:13px;font-weight:500;cursor:pointer;background:var(--bg);color:var(--text2);border:none;border-right:0.5px solid var(--border);transition:all .15s}
+.nt:last-child{border-right:none}
+.nt.active{background:var(--text);color:var(--bg)}
+.nt:hover:not(.active){background:var(--bg2)}
+.nt.has-notif{position:relative}
+.nt.has-notif::after{content:'';position:absolute;top:6px;right:6px;width:6px;height:6px;background:var(--red-mid);border-radius:50%}
+.panel{background:var(--bg);border:0.5px solid var(--border);border-radius:var(--rl);padding:1rem 1.25rem;margin-bottom:.75rem}
+.pt{font-size:11px;font-weight:500;color:var(--text2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+.btn{padding:7px 14px;border:0.5px solid var(--border2);border-radius:var(--r);background:var(--bg);color:var(--text);cursor:pointer;font-size:13px;font-weight:500;transition:all .15s}
+.btn:hover:not(:disabled){background:var(--bg2)}
+.btn:active:not(:disabled){transform:scale(.98)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btnp{background:var(--text);color:var(--bg);border-color:var(--text)}
+.btnp:hover:not(:disabled){opacity:.82}
+.btns{border-color:var(--green-mid);color:var(--green)}
+.btns:hover:not(:disabled){background:var(--green-bg)}
+.btng{border-color:var(--gold-mid);color:var(--gold)}
+.btng:hover:not(:disabled){background:var(--gold-bg)}
+.btnd{border-color:#E24B4A;color:#A32D2D}
+.btnd:hover:not(:disabled){background:#FCEBEB}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+.r3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.75rem}
+input[type=text]{padding:7px 10px;border:0.5px solid var(--border2);border-radius:var(--r);background:var(--bg);color:var(--text);font-size:13px;width:100%}
+input[type=text]:focus{outline:none;border-color:var(--blue-mid)}
+.tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:500;margin-right:3px}
+.ttx{background:var(--gold-bg);color:var(--gold)}
+.tsg{background:var(--blue-bg);color:var(--blue)}
+.tdb{background:#E1F5EE;color:#085041}
+.bdg{display:inline-block;font-size:10px;padding:2px 6px;border-radius:99px;font-weight:500}
+.bds{background:var(--green-bg);color:var(--green)}
+.bdr{background:var(--blue-bg);color:var(--blue)}
+.bda{background:#EEEDFE;color:#3C3489}
+.cond-row{display:flex;gap:5px;flex-wrap:wrap;min-height:18px}
+.cb{font-size:10px;padding:2px 7px;border-radius:99px;font-weight:500}
+.cb-enraged{background:var(--gold-bg);color:var(--gold)}
+.cb-depression{background:#FBEAF0;color:#72243E}
+.cb-attraction{background:#E1F5EE;color:#085041}
+/* ─── Deck builder ─── */
+.fc{padding:4px 10px;border:0.5px solid var(--border);border-radius:99px;font-size:12px;cursor:pointer;background:var(--bg);color:var(--text2);transition:all .15s}
+.fc.active{background:var(--text);color:var(--bg);border-color:var(--text)}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:7px;max-height:430px;overflow-y:auto}
+.ci{border:0.5px solid var(--border);border-radius:var(--rl);padding:9px 11px;cursor:pointer;transition:all .15s;position:relative}
+.ci:hover{border-color:var(--border2);background:var(--bg2)}
+.ci.indeck{border-color:var(--blue-mid);background:var(--blue-bg)}
+.ci.maxed{opacity:.4;cursor:not-allowed;pointer-events:none}
+.ci.istx{border-color:var(--gold-mid)}
+.ci.indeck.istx{background:var(--gold-bg)}
+.cbub{position:absolute;top:7px;right:7px;width:20px;height:20px;border-radius:50%;background:var(--text);color:var(--bg);font-size:10px;font-weight:500;display:flex;align-items:center;justify-content:center}
+.de{display:flex;align-items:center;gap:7px;padding:5px 8px;border:0.5px solid var(--border);border-radius:var(--r);background:var(--bg2);margin-bottom:4px}
+.de.istx{border-color:var(--gold-mid);background:var(--gold-bg)}
+.den{flex:1;font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.deb{width:20px;height:20px;border:0.5px solid var(--border2);border-radius:4px;background:var(--bg);cursor:pointer;font-size:14px;line-height:1;color:var(--text);display:flex;align-items:center;justify-content:center;transition:all .15s}
+.deb:hover:not(:disabled){background:var(--bg2)}
+.deb:disabled{opacity:.3;cursor:not-allowed}
+.cn{font-size:13px;font-weight:500;margin-bottom:3px}
+.cs{font-size:11px;color:var(--text2);line-height:1.5}
+.ca{font-size:10px;color:var(--text3);margin-top:3px;line-height:1.4}
+/* ─── Lobby ─── */
+.lcard{border:0.5px solid var(--border);border-radius:var(--rl);padding:1rem 1.25rem}
+.lcard.p1{border-color:var(--blue-mid)}
+.lcard.p2{border-color:var(--red-mid)}
+.si{display:flex;align-items:center;gap:6px;padding:6px 9px;border:0.5px solid var(--border);border-radius:var(--r);margin-bottom:5px;cursor:pointer;transition:all .15s}
+.si:hover{background:var(--bg2)}
+.si.sp1{border-color:var(--blue-mid);background:var(--blue-bg)}
+.si.sp2{border-color:var(--red-mid);background:var(--red-bg)}
+/* ─── Game ─── */
+.cbox{border:1.5px solid var(--border2);border-radius:var(--rl);padding:10px 12px}
+.cbox.p1{border-color:var(--blue-mid)}.cbox.p2{border-color:var(--red-mid)}
+.cbox.empty{border-style:dashed;opacity:.45;min-height:80px;display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:12px}
+.dice{width:52px;height:52px;border-radius:10px;border:0.5px solid var(--border2);background:var(--bg2);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:500;margin:0 auto}
+.dice.green{background:var(--green-bg);border-color:var(--green-mid);color:var(--green)}
+.dice.red{background:#FCEBEB;border-color:#E24B4A;color:#A32D2D}
+.dice.nat20{background:var(--gold-bg);border-color:var(--gold-mid);color:var(--gold)}
+.dice.nat1{background:#FBEAF0;border-color:#D4537E;color:#72243E}
+.logbox{font-size:11px;color:var(--text2);line-height:1.65;max-height:140px;overflow-y:auto}
+.ll{padding:2px 0;border-bottom:0.5px solid var(--border)}.ll:last-child{border:none}
+.lp1{color:var(--blue)}.lp2{color:var(--red)}.lg{color:var(--green)}.lr{color:#A32D2D}.lo{color:var(--gold)}
+.pbanner{background:var(--bg2);border-radius:var(--r);padding:8px 12px;font-size:13px;font-weight:500;display:flex;align-items:center;gap:8px}
+.pdot{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:var(--text3)}
+.pdot.p1{background:var(--blue-mid)}.pdot.p2{background:var(--red-mid)}
+.arow{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.scn{font-size:26px;font-weight:500;line-height:1}
+.scl{font-size:11px;color:var(--text2);margin-top:2px}
+.pick-card{border:1.5px solid var(--border2);border-radius:var(--rl);padding:14px 16px;cursor:pointer;transition:all .2s;flex:1}
+.pick-card:hover{border-color:var(--blue-mid);background:var(--blue-bg)}
+.pick-card.p2h:hover{border-color:var(--red-mid);background:var(--red-bg)}
+.pick-label{font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+/* ─── History ─── */
+.hist-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:0.5px solid var(--border);border-radius:var(--rl);margin-bottom:8px;background:var(--bg)}
+.hist-row.win-p1{border-left:3px solid var(--blue-mid);border-radius:0 var(--rl) var(--rl) 0}
+.hist-row.win-p2{border-left:3px solid var(--red-mid); border-radius:0 var(--rl) var(--rl) 0}
+.stat-card{background:var(--bg2);border-radius:var(--r);padding:1rem;text-align:center}
+.stat-num{font-size:22px;font-weight:500;line-height:1;margin-bottom:3px}
+.stat-lbl{font-size:11px;color:var(--text2)}
+.h2h{display:flex;border:0.5px solid var(--border);border-radius:var(--rl);overflow:hidden;margin-bottom:12px}
+.h2h-side{flex:1;padding:12px 16px;text-align:center}
+.h2h-side.left{background:var(--blue-bg);border-right:0.5px solid var(--border)}
+.h2h-side.right{background:var(--red-bg)}
+/* ─── Connect screen ─── */
+.connect-wrap{max-width:480px;margin:3rem auto;text-align:center}
+.connect-wrap h1{font-size:28px;font-weight:500;margin-bottom:.5rem}
+.connect-wrap p{color:var(--text2);margin-bottom:2rem}
+.code-display{font-size:40px;font-weight:500;letter-spacing:.18em;padding:1rem 2rem;background:var(--bg2);border-radius:var(--rl);display:inline-block;margin-bottom:1.5rem;border:0.5px solid var(--border)}
+.waiting-dots::after{content:'...';animation:dots 1.2s infinite}
+@keyframes dots{0%,100%{content:'...'}33%{content:'.'}66%{content:'...'}}
+.errbox{background:#FCEBEB;border-radius:var(--r);padding:8px 12px;font-size:12px;color:#A32D2D;margin-top:8px}
+.disconnect-banner{background:var(--gold-bg);border:0.5px solid var(--gold-mid);border-radius:var(--r);padding:8px 12px;font-size:13px;color:var(--gold);margin-bottom:.75rem;display:none}
+.disconnect-banner.show{display:block}
+</style>
+</head>
+<body>
+<div class="page" id="app">
+  <!-- rendered by JS -->
+</div>
+
+<script>
+// ─── Socket connection ─────────────────────────────────────────────────────
+const SOCKET_URL = window.location.hostname === 'localhost'
+  ? 'http://localhost:3000'
+  : window.location.origin;
+
+const socket = io(SOCKET_URL, { transports: ['websocket','polling'] });
+
+// ─── App state ─────────────────────────────────────────────────────────────
+const S = {
+  tab: 'connect',
+  playerName: '',
+  playerIndex: null,   // 0 = host, 1 = guest
+  roomCode: null,
+  // deck builder
+  bDeck: [], bFilter: 'all', bMode: 'singles',
+  savedDecks: [],
+  selectedDeck: null,  // deck name picked for lobby
+  opponentDeck: null,
+  // game
+  G: null,
+  matchHistory: [],
+  disconnected: false,
+  err: null,
+  expandedMatch: null,
+  // connect screen
+  inputName: '',
+  inputCode: '',
+};
+
+// All card data (fetched from server)
+let ALL_CARDS = [];
+
+// ─── Socket events ─────────────────────────────────────────────────────────
+socket.on('connect', () => {
+  console.log('connected', socket.id);
+  socket.emit('get_decks');
+  fetchCards();
+});
+
+socket.on('error', ({ msg }) => {
+  S.err = msg;
+  render();
+  setTimeout(() => { S.err = null; render(); }, 4000);
+});
+
+socket.on('decks_updated', (decks) => {
+  S.savedDecks = decks;
+  render();
+});
+
+socket.on('room_created', ({ code, playerIndex }) => {
+  S.roomCode     = code;
+  S.playerIndex  = playerIndex;
+  S.tab          = 'lobby';
+  render();
+});
+
+socket.on('room_joined', ({ code, playerIndex }) => {
+  S.roomCode     = code;
+  S.playerIndex  = playerIndex;
+  S.tab          = 'lobby';
+  render();
+});
+
+socket.on('room_ready', ({ host, guest }) => {
+  S.opponentDeck = null;
+  render();
+});
+
+socket.on('lobby_state', ({ p1Deck, p2Deck }) => {
+  if(S.playerIndex === 0) S.opponentDeck = p2Deck;
+  else                    S.opponentDeck = p1Deck;
+  render();
+});
+
+socket.on('game_state', (G) => {
+  S.G  = G;
+  S.tab = 'game';
+  S.disconnected = false;
+  render();
+});
+
+socket.on('history', (hist) => {
+  S.matchHistory = hist;
+  render();
+});
+
+socket.on('opponent_disconnected', ({ msg }) => {
+  S.disconnected = msg;
+  render();
+});
+
+// ─── Card fetching ─────────────────────────────────────────────────────────
+async function fetchCards() {
+  try {
+    const res  = await fetch('/api/cards');
+    ALL_CARDS  = await res.json();
+    render();
+  } catch(e) { console.error('card fetch failed', e); }
+}
+
+// ─── Deck builder helpers ──────────────────────────────────────────────────
+function bCnt(id)  { return S.bDeck.filter(x=>x===id).length; }
+function bTX()     { return S.bDeck.filter(id=>ALL_CARDS.find(c=>c.id===id)?.isTX).length; }
+function addB(id) {
+  const c = ALL_CARDS.find(x=>x.id===id); if(!c) return;
+  const sz = S.bMode==='singles'?15:25;
+  if(S.bDeck.length>=sz) return;
+  if(c.isTX && (bCnt(id)>=1||bTX()>=1)) return;
+  if(!c.isTX && bCnt(id)>=3) return;
+  if(S.bMode==='singles' && c.isDoubles) return;
+  S.bDeck.push(id); render();
+}
+function remB(id) { const i=S.bDeck.lastIndexOf(id); if(i>=0){ S.bDeck.splice(i,1); render(); } }
+function clearB() { S.bDeck=[]; render(); }
+function saveD() {
+  const ni = document.getElementById('bn');
+  const name = (ni?.value||'').trim() || `Deck ${S.savedDecks.length+1}`;
+  socket.emit('save_deck', { name, ids:[...S.bDeck], mode:S.bMode });
+  if(ni) ni.value='';
+}
+function delDeck(name) { socket.emit('delete_deck', { name }); }
+function valDeck(ids,mode) {
+  const sz=mode==='singles'?15:25, errs=[], cnt={};
+  if(ids.length!==sz) errs.push(`Need ${sz} cards (have ${ids.length})`);
+  let txct=0;
+  for(const id of ids) cnt[id]=(cnt[id]||0)+1;
+  for(const[id,n] of Object.entries(cnt)){
+    const c=ALL_CARDS.find(x=>x.id===id);
+    if(c?.isTX){txct+=n;if(n>1)errs.push(`${c.name}: only 1 TX copy`);}
+    else if(n>3) errs.push(`${c?.name}: max 3 copies`);
+    if(mode==='singles'&&c?.isDoubles) errs.push('Doubles cards not allowed in Singles');
+  }
+  if(txct>1) errs.push('Only 1 TX card per deck');
+  return errs;
+}
+
+// ─── Game actions ──────────────────────────────────────────────────────────
+function act(type, extra={}) { socket.emit('game_action', { type, ...extra }); }
+function selectDeck(name) {
+  S.selectedDeck = name;
+  socket.emit('select_deck', { deckName: name });
+  render();
+}
+function startMatch() { socket.emit('start_match'); }
+function rematch()    { socket.emit('rematch'); }
+function getHistory() { socket.emit('get_history'); S.tab='history'; render(); }
+
+// ─── Navigation ────────────────────────────────────────────────────────────
+function goTab(t) {
+  S.tab = t;
+  if(t==='history') socket.emit('get_history');
+  render();
+}
+
+// ─── Point string ──────────────────────────────────────────────────────────
+const PT = ['0','15','30','40','Ad'];
+function ptStr(G) {
+  if(!G?.ps) return '0-0';
+  if(G.tb) return `TB ${G.tbp[0]}-${G.tbp[1]}`;
+  const ps=G.ps;
+  if(ps[0]>=3&&ps[1]>=3){ if(ps[0]===ps[1])return'Deuce'; return ps[0]>ps[1]?'Ad-40':'40-Ad'; }
+  return `${PT[Math.min(ps[0],4)]}-${PT[Math.min(ps[1],4)]}`;
+}
+
+// ─── Render ────────────────────────────────────────────────────────────────
+function render() {
+  const app = document.getElementById('app');
+  if(!app) return;
+
+  // Connect screen (before joining a room)
+  if(!S.roomCode || S.tab==='connect') {
+    app.innerHTML = rConnect(); attachConnectEvents(); return;
+  }
+
+  const tabs = [
+    {k:'lobby',  l:'Lobby'},
+    {k:'builder',l:'Decks'},
+    {k:'game',   l:'Play'},
+    {k:'history',l:'History'},
+  ];
+
+  app.innerHTML = `
+    ${S.err?`<div class="errbox" style="margin-bottom:.75rem">${S.err}</div>`:''}
+    <div class="disconnect-banner${S.disconnected?' show':''}" id="disc-banner">
+      ${S.disconnected||''}
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:1rem;flex-wrap:wrap">
+      <div class="nav">
+        ${tabs.map(t=>`<button class="nt${S.tab===t.k?' active':''}" onclick="goTab('${t.k}')">${t.l}</button>`).join('')}
+      </div>
+      <span style="font-size:12px;color:var(--text2)">Room <strong>${S.roomCode}</strong> · ${S.playerIndex===0?'Host':'Guest'}</span>
+    </div>
+    <div id="tab-content">
+      ${S.tab==='lobby'   ? rLobby()   : ''}
+      ${S.tab==='builder' ? rBuilder() : ''}
+      ${S.tab==='game'    ? rGame()    : ''}
+      ${S.tab==='history' ? rHistory() : ''}
+    </div>`;
+
+  attachEvents();
+}
+
+// ─── Connect screen ────────────────────────────────────────────────────────
+function rConnect() {
+  return `<div class="connect-wrap">
+    <h1>🎾 Tennis TCG</h1>
+    <p>Build your deck, create or join a room, and challenge a friend.</p>
+    <div class="panel" style="text-align:left;margin-bottom:1rem">
+      <div class="pt">Your name</div>
+      <input type="text" id="name-input" placeholder="Enter your name…" value="${S.inputName}" style="margin-bottom:.75rem"/>
+      <button class="btn btnp" style="width:100%" onclick="handleCreate()">Create room</button>
+    </div>
+    <div class="panel" style="text-align:left">
+      <div class="pt">Join a room</div>
+      <div style="display:flex;gap:8px">
+        <input type="text" id="code-input" placeholder="Room code" value="${S.inputCode}" maxlength="4" style="text-transform:uppercase;font-size:18px;letter-spacing:.12em;text-align:center"/>
+        <button class="btn btnp" onclick="handleJoin()">Join</button>
+      </div>
+    </div>
+    ${S.err?`<div class="errbox">${S.err}</div>`:''}
+  </div>`;
+}
+
+function attachConnectEvents() {
+  const ni = document.getElementById('name-input');
+  const ci = document.getElementById('code-input');
+  if(ni) ni.addEventListener('input', e=>S.inputName=e.target.value);
+  if(ci) ci.addEventListener('input', e=>S.inputCode=e.target.value.toUpperCase());
+}
+
+function handleCreate() {
+  const n = (document.getElementById('name-input')?.value||'').trim() || 'Player 1';
+  S.inputName = n;
+  socket.emit('create_room', { playerName: n });
+}
+function handleJoin() {
+  const n = (document.getElementById('name-input')?.value||'').trim() || 'Player 2';
+  const c = (document.getElementById('code-input')?.value||'').trim().toUpperCase();
+  if(!c){ S.err='Enter a room code.'; render(); return; }
+  S.inputName = n;
+  socket.emit('join_room', { code: c, playerName: n });
+}
+
+// ─── Lobby ─────────────────────────────────────────────────────────────────
+function rLobby() {
+  const myDeck   = S.selectedDeck ? S.savedDecks.find(d=>d.name===S.selectedDeck) : null;
+  const oppDeck  = S.opponentDeck;
+  const p1deck   = S.playerIndex===0 ? myDeck : oppDeck;
+  const p2deck   = S.playerIndex===1 ? myDeck : oppDeck;
+  const bothReady = myDeck && oppDeck;
+  const deckCard = (dk, label, col) => dk
+    ? `<div style="font-size:14px;font-weight:500">${dk.name}</div><div style="font-size:12px;color:var(--text2)">${dk.ids?dk.ids.length:dk.count||'?'}c · ${dk.mode||''}</div>`
+    : `<div style="font-size:13px;color:var(--text3);font-style:italic">Waiting…</div>`;
+
+  return `
+  <div class="r2" style="margin-bottom:.75rem">
+    <div class="lcard p1">
+      <div class="pt" style="color:var(--blue)">Player 1 (${S.playerIndex===0?'you':'opponent'})</div>
+      ${deckCard(p1deck,'P1','blue')}
+    </div>
+    <div class="lcard p2">
+      <div class="pt" style="color:var(--red)">Player 2 (${S.playerIndex===1?'you':'opponent'})</div>
+      ${deckCard(p2deck,'P2','red')}
+    </div>
+  </div>
+  <div class="panel" style="margin-bottom:.75rem">
+    <div class="pt">Select your deck</div>
+    ${S.savedDecks.length===0
+      ? `<div style="font-size:13px;color:var(--text3)">No saved decks — build one in the Decks tab.</div>`
+      : S.savedDecks.map(d=>`
+        <div class="si${S.selectedDeck===d.name?S.playerIndex===0?' sp1':' sp2':''}" onclick="selectDeck('${d.name}')">
+          <div style="flex:1;font-size:13px;font-weight:500">${d.name}</div>
+          <div style="font-size:11px;color:var(--text2)">${d.ids.length}c · ${d.mode}</div>
+        </div>`).join('')}
+  </div>
+  ${S.playerIndex===0
+    ? `<button class="btn btnp" style="width:100%;padding:10px;font-size:14px" onclick="startMatch()" ${bothReady?'':'disabled'}>
+        ${bothReady?'Start match':'Waiting for both players to select decks…'}
+      </button>`
+    : `<div class="pbanner"><div class="pdot"></div>Waiting for host to start the match…</div>`}`;
+}
+
+// ─── Deck builder ───────────────────────────────────────────────────────────
+function rBuilder() {
+  const sz=S.bMode==='singles'?15:25, total=S.bDeck.length;
+  const errs=valDeck(S.bDeck,S.bMode), valid=!errs.length&&total===sz;
+  const filters=[{k:'all',l:'All'},{k:'tx',l:'TX only'},{k:'singles',l:'Singles'},{k:'doubles',l:'Doubles'},{k:'hacc',l:'Acc 80%+'},{k:'hpwr',l:'Pwr 85+'},{k:'hspin',l:'Spin 3+'}];
+  let pool=S.bMode==='singles'?ALL_CARDS.filter(c=>!c.isDoubles):ALL_CARDS;
+  if(S.bFilter==='tx')     pool=pool.filter(c=>c.isTX);
+  else if(S.bFilter==='singles') pool=pool.filter(c=>!c.isDoubles&&!c.isTX);
+  else if(S.bFilter==='doubles') pool=pool.filter(c=>c.isDoubles);
+  else if(S.bFilter==='hacc')    pool=pool.filter(c=>c.rally.acc>=80);
+  else if(S.bFilter==='hpwr')    pool=pool.filter(c=>c.rally.pwr>=85);
+  else if(S.bFilter==='hspin')   pool=pool.filter(c=>c.rally.spin>=3||c.serve.spin>=3);
+  const grp={};for(const id of S.bDeck)grp[id]=(grp[id]||0)+1;
+  const ents=Object.entries(grp).sort((a,b)=>{const ca=ALL_CARDS.find(c=>c.id===a[0]),cb=ALL_CARDS.find(c=>c.id===b[0]);if(ca.isTX!==cb.isTX)return ca.isTX?-1:1;return ca.name.localeCompare(cb.name);});
+
+  return `<div class="r2">
+<div style="display:flex;flex-direction:column;gap:.75rem"><div class="panel">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+    <span class="pt" style="margin:0">Mode</span>
+    <button class="fc ${S.bMode==='singles'?'active':''}" onclick="S.bMode='singles';S.bDeck=[];render()">Singles (15)</button>
+    <button class="fc ${S.bMode==='doubles'?'active':''}" onclick="S.bMode='doubles';S.bDeck=[];render()">Doubles (25)</button>
+  </div>
+  <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px">
+    ${filters.map(f=>`<button class="fc ${S.bFilter===f.k?'active':''}" onclick="S.bFilter='${f.k}';render()">${f.l}</button>`).join('')}
+  </div>
+  <div class="cgrid">
+    ${pool.map(c=>{
+      const n=bCnt(c.id);
+      const ok=!((c.isTX&&(n>=1||bTX()>=1))||(!c.isTX&&n>=3)||(S.bMode==='singles'&&c.isDoubles)||total>=sz);
+      return`<div class="ci${n>0?' indeck':''}${!ok&&n===0?' maxed':''}${c.isTX?' istx':''}" onclick="${ok?`addB('${c.id}')`:''}" >
+        ${n>0?`<div class="cbub">${n}</div>`:''}
+        <div class="cn">${c.name}</div>
+        <div style="margin-bottom:3px">${c.isTX?'<span class="tag ttx">TX</span>':''}${c.isDoubles?'<span class="tag tdb">Doubles</span>':'<span class="tag tsg">Singles</span>'}</div>
+        <div class="cs">Serve ${c.serve.acc}% · ${c.serve.pwr}pwr · ${c.serve.spin<0?'D6':c.serve.spin}sp</div>
+        <div class="cs">Rally ${c.rally.acc}% · ${c.rally.pwr||'—'}pwr · ${c.rally.spin<0?'D6':c.rally.spin}sp</div>
+        <div class="ca">${c.abt}</div>
+      </div>`;
+    }).join('')}
+  </div>
+</div></div>
+<div style="display:flex;flex-direction:column;gap:.75rem">
+  <div class="panel">
+    <div class="pt">Your deck</div>
+    <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px">
+      <span style="color:var(--text2)">Cards</span>
+      <span style="font-weight:500;color:${total===sz?'var(--green)':total>sz?'#A32D2D':'var(--gold)'}">${total}/${sz}</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:8px">
+      <span style="color:var(--text2)">TX cards</span>
+      <span style="font-weight:500;color:${bTX()<=1?'var(--green)':'#A32D2D'}">${bTX()}/1 max</span>
+    </div>
+    ${errs.length&&total>0?`<div style="background:#FCEBEB;border-radius:var(--r);padding:6px 9px;font-size:11px;color:#A32D2D;line-height:1.6;margin-bottom:8px">${errs.join('<br>')}</div>`:''}
+    <div style="max-height:240px;overflow-y:auto;margin-bottom:10px">
+      ${ents.length?ents.map(([id,n])=>{const c=ALL_CARDS.find(x=>x.id===id);return`<div class="de${c.isTX?' istx':''}">
+        <div class="den">${c.name}</div>
+        <div style="font-size:11px;color:var(--text2)">×${n}</div>
+        <div style="display:flex;gap:3px">
+          <button class="deb" onclick="addB('${id}')" ${(c.isTX&&n>=1)||(!c.isTX&&n>=3)||total>=sz?'disabled':''}>+</button>
+          <button class="deb" onclick="remB('${id}')">−</button>
+        </div>
+      </div>`;}).join(''):`<div style="color:var(--text3);font-size:12px;padding:8px 0">Click cards to add them.</div>`}
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:7px">
+      <input type="text" id="bn" placeholder="Deck name…" style="font-size:12px"/>
+      <button class="btn btnp" onclick="saveD()" ${valid?'':'disabled'}>Save</button>
+    </div>
+    <button class="btn btnd" onclick="clearB()" style="width:100%">Clear</button>
+  </div>
+  <div class="panel">
+    <div class="pt">Saved decks</div>
+    ${S.savedDecks.length?S.savedDecks.map(d=>`<div class="si">
+      <div style="flex:1;font-size:12px;font-weight:500">${d.name}</div>
+      <div style="font-size:11px;color:var(--text2)">${d.ids.length}c · ${d.mode}</div>
+      <div style="font-size:16px;color:var(--text3);cursor:pointer;padding:0 4px" onclick="delDeck('${d.name}')">×</div>
+    </div>`).join(''):`<div style="font-size:12px;color:var(--text3)">No saved decks yet.</div>`}
+  </div>
+</div></div>`;
+}
+
+// ─── Game ───────────────────────────────────────────────────────────────────
+function cardHtml(w) {
+  const G = S.G;
+  const c = G.ac[w];
+  if(!c) return `<div class="cbox empty">No card drawn yet</div>`;
+  return `<div class="cbox p${w+1}">
+    <div style="display:flex;align-items:center;gap:5px;margin-bottom:4px">
+      <span style="font-size:13px;font-weight:500">${c.name}</span>${c.isTX?'<span class="tag ttx">TX</span>':''}
+    </div>
+    <div class="cs"><span class="bdg bds">S</span> ${c.serve.acc}% · ${c.serve.pwr}pwr · ${c.serve.spin<0?'D6':c.serve.spin}sp${c.serve.inflict?` · inflicts ${c.serve.inflict}`:''}</div>
+    <div class="cs" style="margin-bottom:4px"><span class="bdg bdr">R</span> ${c.rally.acc}% · ${c.rally.pwr||'—'}pwr · ${c.rally.spin<0?'D6':c.rally.spin}sp${c.rally.inflict?` · inflicts ${c.rally.inflict}`:''}</div>
+    <div class="ca"><span class="bdg bda">A</span> ${c.abt}</div>
+  </div>`;
+}
+
+function miniCard(c, player, idx) {
+  const col = player===0?'var(--blue-mid)':'var(--red-mid)';
+  const bg  = player===0?'var(--blue-bg)':'var(--red-bg)';
+  return `<div class="pick-card${player===1?' p2h':''}" onclick="act('PICK_CARD',{player:${player},idx:${idx}})">
+    <div class="pick-label" style="color:${col}">Option ${idx+1} — tap to play</div>
+    <div style="font-size:14px;font-weight:500;margin-bottom:5px">${c.name}${c.isTX?` <span class="tag ttx">TX</span>`:''}</div>
+    <div class="cs"><span class="bdg bds">S</span> ${c.serve.acc}% · ${c.serve.pwr}pwr · ${c.serve.spin<0?'D6':c.serve.spin}sp</div>
+    <div class="cs" style="margin-bottom:3px"><span class="bdg bdr">R</span> ${c.rally.acc}% · ${c.rally.pwr||'—'}pwr · ${c.rally.spin<0?'D6':c.rally.spin}sp</div>
+    <div class="ca">${c.abt}</div>
+    <div style="margin-top:8px;padding:5px 8px;background:${bg};border-radius:var(--r);font-size:11px;color:${col};font-weight:500;text-align:center">Play this card</div>
+  </div>`;
+}
+
+function rGame() {
+  const G = S.G;
+  if(!G) return `<div class="panel" style="text-align:center;padding:2rem">
+    <div style="font-size:15px;font-weight:500;margin-bottom:8px">No match in progress</div>
+    <button class="btn btnp" onclick="goTab('lobby')">Go to lobby</button>
+  </div>`;
+
+  const idx = S.playerIndex;
+  const s   = G.srv, r = 1-s;
+  const cur = G.nextHitter != null ? G.nextHitter : s;
+  const isMyTurn = (phase) => {
+    if(phase==='COIN')  return true;
+    if(phase==='DRAW')  return G.drawPending && G.drawPending[idx] !== null && !G.picksDone[idx];
+    if(G.phase==='SERVE' && !G.ar && !G.po) return idx===s;
+    if(G.ar)            return idx===r;
+    if(G.rc>0&&!G.po)   return idx===cur;
+    if(G.po)            return true;
+    return false;
+  };
+
+  let phase='', actions='';
+
+  if(G.phase==='COIN') {
+    phase=`<div class="pbanner"><div class="pdot"></div>Flip the coin to decide who serves first.</div>`;
+    actions=`<button class="btn btnp" onclick="act('FLIP_COIN')">Flip coin</button>`;
+  } else if(G.phase==='DRAW') {
+    const myOpts = G.drawPending?.[idx];
+    const myDone = G.picksDone?.[idx];
+    if(!myDone && myOpts) {
+      phase=`<div class="pbanner"><div class="pdot p${idx+1}"></div>Choose your card for this game.</div>`;
+      actions=`<div style="display:flex;gap:10px">${miniCard(myOpts[0],idx,0)}${miniCard(myOpts[1],idx,1)}</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:8px">The unchosen card goes to the bottom of your deck.</div>`;
+    } else {
+      phase=`<div class="pbanner"><div class="pdot"></div>Waiting for opponent to choose their card…</div>`;
+    }
+  } else if(G.phase==='SERVE' && !G.ar && !G.po) {
+    phase=`<div class="pbanner"><div class="pdot p${s+1}"></div>${G['p'+((s)+1)+'n']||`P${s+1}`} to serve (${G.f1s?'1st':'2nd'} serve) · ${ptStr(G)}</div>`;
+    if(idx===s) actions=`<div class="arow"><button class="btn btnp" onclick="act('SERVE')">Roll serve</button><span style="font-size:11px;color:var(--text3);margin-left:auto">Decks: ${G.decks[0].length} · ${G.decks[1].length}</span></div>`;
+    else        actions=`<div style="font-size:13px;color:var(--text2)">Opponent is serving…</div>`;
+  } else if(G.ar) {
+    phase=`<div class="pbanner"><div class="pdot p${r+1}"></div>${G['p'+((r)+1)+'n']||`P${r+1}`} to return (no ability on return) · ${ptStr(G)}</div>`;
+    if(idx===r) actions=`<button class="btn btnp" onclick="act('RETURN')">Roll return</button>`;
+    else        actions=`<div style="font-size:13px;color:var(--text2)">Opponent is returning…</div>`;
+  } else if(G.rc>0 && !G.po) {
+    phase=`<div class="pbanner"><div class="pdot p${cur+1}"></div>${G['p'+((cur)+1)+'n']||`P${cur+1}`} to rally · ${ptStr(G)}</div>`;
+    if(idx===cur) {
+      const canAb  = !G.au[cur] && G.rc>=1;
+      const canNuke= G.fl[cur].nuke  && !G.fl[cur].nukeUsed;
+      const canAub = G.fl[cur].aub   && !G.fl[cur].aubUsed;
+      const canEx  = G.fl[cur].exec  && !G.fl[cur].execUsed && G.llp?.who===cur && !G.llp?.nat1;
+      actions=`<div class="arow">
+        <button class="btn btnp" onclick="act('RALLY',{who:${cur}})">Roll rally</button>
+        <button class="btn" onclick="act('USE_ABILITY',{who:${cur}})" ${canAb?'':'disabled'}>Use ability</button>
+        ${canNuke?`<button class="btn btng" onclick="act('NUKE',{who:${cur}})">NUKE</button>`:''}
+        ${canAub ?`<button class="btn btng" onclick="act('AUBERGINE',{who:${cur}})">AUBERGINE</button>`:''}
+        ${canEx  ?`<button class="btn btns" onclick="act('EXEC_ORDER',{who:${cur}})">Reverse point</button>`:''}
+      </div>`;
+    } else {
+      actions=`<div style="font-size:13px;color:var(--text2)">Opponent is rallying…</div>`;
+    }
+  } else if(G.po) {
+    const ce = G.fl[idx].exec && !G.fl[idx].execUsed && G.llp?.who===idx && !G.llp?.nat1;
+    phase=`<div class="pbanner"><div class="pdot"></div>Point over · ${ptStr(G)}</div>`;
+    actions=`<div class="arow">
+      <button class="btn btns" onclick="act('NEXT_POINT')">Next point</button>
+      ${ce?`<button class="btn btng" onclick="act('EXEC_ORDER',{who:${idx}})">Reverse point</button>`:''}
+    </div>`;
+  } else if(G.phase==='DONE') {
+    const winner = G.winner===0 ? G.p1n : G.p2n;
+    phase=`<div class="pbanner"><div class="pdot" style="background:var(--green-mid)"></div>${winner} wins the set ${G.gs[0]}-${G.gs[1]}!</div>`;
+    actions=`<div class="arow">
+      ${idx===0?`<button class="btn btnp" onclick="rematch()">Rematch</button>`:'<button class="btn btnp" disabled>Waiting for host to rematch…</button>'}
+      <button class="btn btns" onclick="getHistory()">View history</button>
+    </div>`;
+  }
+
+  let dh=`<div class="dice">D20</div><div style="font-size:11px;text-align:center;color:var(--text3);margin-top:3px">Waiting…</div>`;
+  if(G.lr!=null){
+    const rw=G.lrw, hb=G.fl[rw]?.hunch&&G.lr>=18;
+    let cls=G.lrg?'green':'red';
+    if(G.lr===20||hb)cls='nat20'; else if(G.lr===1)cls='nat1';
+    dh=`<div class="dice ${cls}">${G.lr}</div><div style="font-size:11px;text-align:center;color:var(--text2);margin-top:3px">${{nat20:'Critical success!',nat1:'Critical failure!',green:'Green zone',red:'Red zone'}[cls]}</div>`;
+  }
+
+  const condH=w=>G.cond[w].length?G.cond[w].map(c=>`<span class="cb cb-${c.toLowerCase()}">${c}</span>`).join(' '):`<span style="font-size:11px;color:var(--text3)">none</span>`;
+  const liveStats=`<div class="r3" style="gap:8px;margin-bottom:.75rem">
+    <div class="stat-card"><div class="stat-num" style="font-size:16px">${G.totalPoints[0]}–${G.totalPoints[1]}</div><div class="stat-lbl">Points this match</div></div>
+    <div class="stat-card"><div class="stat-num" style="font-size:16px">${(G.nat20s||[0,0])[0]+(G.nat20s||[0,0])[1]}</div><div class="stat-lbl">Nat 20s rolled</div></div>
+    <div class="stat-card"><div class="stat-num" style="font-size:16px">${(G.doubleFaults||[0,0])[0]+(G.doubleFaults||[0,0])[1]}</div><div class="stat-lbl">Double faults</div></div>
+  </div>`;
+
+  const scoreBar=`<div class="panel">
+    <div style="display:flex;justify-content:space-around;align-items:center">
+      <div style="text-align:center"><div class="scn" style="color:var(--blue)">${G.gs[0]}</div><div class="scl">${G.p1n}</div></div>
+      <div style="text-align:center"><div class="scn" style="font-size:18px;color:var(--text2)">${ptStr(G)}</div><div class="scl">score</div></div>
+      <div style="text-align:center"><div class="scn" style="color:var(--red)">${G.gs[1]}</div><div class="scl">${G.p2n}</div></div>
+    </div>
+    ${(G.money||[0,0])[0]||(G.money||[0,0])[1]?`<div style="text-align:center;font-size:11px;color:var(--text2);margin-top:5px">P1 $${G.money[0]} · P2 $${G.money[1]}</div>`:''}
+  </div>`;
+
+  if(G.phase==='DRAW') {
+    return `${scoreBar}${liveStats}<div class="panel">${phase}${actions?`<div style="margin-top:10px">${actions}</div>`:''}</div>
+    <div class="panel"><div class="pt">Battle log</div><div class="logbox">${G.log.map(e=>`<div class="ll ${e.cls}">${e.msg}</div>`).join('')||'<div class="ll" style="color:var(--text3)">No events yet.</div>'}</div></div>`;
+  }
+
+  return `${scoreBar}${liveStats}
+<div class="panel">${phase}${actions?`<div style="margin-top:8px">${actions}</div>`:''}</div>
+<div class="r2">
+  <div class="panel"><div class="pt" style="color:var(--blue)">${G.p1n}</div>${cardHtml(0)}<div style="margin-top:7px"><div class="pt" style="margin-bottom:3px">Conditions</div><div class="cond-row">${condH(0)}</div></div></div>
+  <div class="panel"><div class="pt" style="color:var(--red)">${G.p2n}</div>${cardHtml(1)}<div style="margin-top:7px"><div class="pt" style="margin-bottom:3px">Conditions</div><div class="cond-row">${condH(1)}</div></div></div>
+</div>
+<div class="r2">
+  <div class="panel" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px"><div class="pt" style="margin-bottom:0">Last roll</div>${dh}</div>
+  <div class="panel"><div class="pt">Battle log</div><div class="logbox">${G.log.map(e=>`<div class="ll ${e.cls}">${e.msg}</div>`).join('')||'<div class="ll" style="color:var(--text3)">No events yet.</div>'}</div></div>
+</div>`;
+}
+
+// ─── History ────────────────────────────────────────────────────────────────
+function rHistory() {
+  const hist = S.matchHistory;
+  if(!hist.length) return `<div class="panel"><div style="text-align:center;padding:2rem;color:var(--text3)">No matches played yet.</div></div>`;
+
+  const totals={wins:[0,0],nat20s:[0,0],df:[0,0]};
+  const p1n=hist[0].p1n, p2n=hist[0].p2n;
+  hist.forEach(m=>{
+    totals.wins[m.winner]++;
+    totals.nat20s[0]+=m.nat20s[0]; totals.nat20s[1]+=m.nat20s[1];
+    totals.df[0]+=m.doubleFaults[0]; totals.df[1]+=m.doubleFaults[1];
+  });
+
+  return `
+<div class="panel">
+  <div class="pt">Head to head — ${hist.length} match${hist.length!==1?'es':''}</div>
+  <div class="h2h">
+    <div class="h2h-side left"><div style="font-size:28px;font-weight:500;color:var(--blue)">${totals.wins[0]}</div><div style="font-size:12px;color:var(--blue)">${p1n}</div></div>
+    <div style="padding:0 16px;display:flex;align-items:center;font-size:13px;color:var(--text2)">vs</div>
+    <div class="h2h-side right"><div style="font-size:28px;font-weight:500;color:var(--red)">${totals.wins[1]}</div><div style="font-size:12px;color:var(--red)">${p2n}</div></div>
+  </div>
+  <div class="r3" style="gap:8px">
+    <div class="stat-card"><div class="stat-num">${totals.nat20s[0]}</div><div class="stat-lbl">${p1n} nat 20s</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:var(--gold)">${totals.nat20s[0]+totals.nat20s[1]}</div><div class="stat-lbl">Total nat 20s</div></div>
+    <div class="stat-card"><div class="stat-num">${totals.nat20s[1]}</div><div class="stat-lbl">${p2n} nat 20s</div></div>
+    <div class="stat-card"><div class="stat-num">${totals.df[0]}</div><div class="stat-lbl">${p1n} double faults</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:#A32D2D">${totals.df[0]+totals.df[1]}</div><div class="stat-lbl">Total double faults</div></div>
+    <div class="stat-card"><div class="stat-num">${totals.df[1]}</div><div class="stat-lbl">${p2n} double faults</div></div>
+  </div>
+</div>
+<div class="panel">
+  <div class="pt">Match results</div>
+  ${hist.map((m,i)=>{
+    const isExp=S.expandedMatch===m.id;
+    const wcol=m.winner===0?'var(--blue)':'var(--red)';
+    return`<div class="hist-row ${m.winner===0?'win-p1':'win-p2'}">
+      <div style="min-width:22px;font-size:11px;color:var(--text3)">#${hist.length-i}</div>
+      <div style="flex:1">
+        <div style="font-size:13px;font-weight:500;color:${wcol}">${m.winner===0?m.p1n:m.p2n} won</div>
+        <div style="font-size:11px;color:var(--text2)">${m.p1deck} vs ${m.p2deck} · ${m.games} games · ${m.date}</div>
+        ${isExp?`<div style="margin-top:8px;padding-top:8px;border-top:0.5px solid var(--border)">
+          ${m.gameLog.map(g=>`<div style="display:flex;gap:6px;font-size:12px;padding:3px 0;border-bottom:0.5px solid var(--border)">
+            <span style="min-width:55px;color:var(--text3)">Game ${g.gameNum}</span>
+            <span style="flex:1;color:var(--text2)">${m.p1n}: ${g.p1card} · ${m.p2n}: ${g.p2card}</span>
+            <span style="font-weight:500;color:${g.winner===0?'var(--blue)':'var(--red)'}">${g.winner===0?m.p1n:m.p2n}</span>
+          </div>`).join('')}
+        </div>`:``}
+        <span style="font-size:11px;color:var(--text3);cursor:pointer;display:block;margin-top:4px" onclick="S.expandedMatch=${isExp?'null':`'${m.id}'`};render()">${isExp?'Hide details':'Show game log'}</span>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:15px;font-weight:500;color:${wcol}">${m.finalScore[0]}–${m.finalScore[1]}</div>
+        <div style="font-size:11px;color:var(--text3)">${m.totalPoints[0]}–${m.totalPoints[1]} pts</div>
+      </div>
+    </div>`;
+  }).join('')}
+</div>`;
+}
+
+// ─── Attach events (called after each render) ───────────────────────────────
+function attachEvents() { /* buttons use inline onclick */ }
+
+// ─── Init ───────────────────────────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
